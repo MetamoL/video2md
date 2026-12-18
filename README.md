@@ -198,6 +198,20 @@ python video2md.py "https://youtu.be/VIDEO_ID" --model NEW_MODEL_NAME
 | 5 | RECITATIONなどのモデル拒否により本文を取得できない |
 | 130 | ユーザーによる中断 |
 
+## 複数本の事前選別（任意）
+
+複数の公開YouTube URL候補から、本解析（`video2md.py`）に回す価値があるかを、Gemini Decision 2（`gemini-decision-2`）で低解像度・低コストに一括選別する独立スクリプト `triage_videos.py` を同梱しています。`video2md.py` やMCPサーバーの動作は変わりません。追加パッケージも不要です。APIキーは `GEMINI_API_KEY` を使います。
+
+```text
+python -X utf8 triage_videos.py --topic "調べたいテーマ・条件" URL1 [URL2 ...] [--url-file urls.txt] [--resolution low|medium] [--threshold 0.65] [--dry-run] [--json]
+```
+
+- 動画1本につき1回のAPI呼び出しで、テーマ適合（`matches_topic`）、視覚密度（`visual_heavy` / `audio_mostly` / `low_value`）、推奨モード（`full` / `digest` / `skip`）を判定し、URL・関連度・視覚密度・推奨・信頼度の一覧で出力します。信頼度0.6未満には注記が付きます。
+- 推奨は、関連度が `--threshold` 未満、視覚密度が `low_value`、またはモデル推奨が `skip` のとき `skip` になります。それ以外はモデル推奨（`full` なら通常解析、`digest` なら `--digest`）です。
+- `--url-file` は1行1URLです（空行と `#` で始まる行は無視）。YouTube URL以外やローカルパスが1つでもあれば、API送信前に終了コード2で中止します。
+- `--dry-run` はAPIキーもAPI呼び出しも使わず、送信予定の要求だけを表示します。`--json` でJSON出力にできます。
+- 一部の動画が失敗（HTTP 400、タイムアウトなど）しても、残りは続行し、失敗した動画にはエラーを記録して終了コード4で終わります。HTTP 429では以降を未実行として報告し、再試行はしません。
+
 ## 開発者向け検証
 
 リポジトリルートで次を実行します。
